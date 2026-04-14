@@ -1,0 +1,40 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-cc3da9e4c43a0b5472e544d9aff18442ae210bfa",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "compilerType": "solc",
+  "userSourceNameMap": {
+    "contracts/TipPost.sol": "project/contracts/TipPost.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/TipPost.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract TipPost {\n    uint256 public postCount;\n    uint256 public constant likeCost = 0.0001 ether;\n\n    struct Post {\n        uint256 id;\n        address creator;\n        string imageUrl;\n        string caption;\n        uint256 likes;\n        uint256 totalEarned;\n        uint256 timestamp;\n    }\n\n    mapping(uint256 => Post) public posts;\n    mapping(uint256 => mapping(address => bool)) public hasLiked;\n    mapping(address => uint256) public totalEarnedByUser;\n\n    event PostCreated(\n        uint256 indexed postId,\n        address indexed creator,\n        string imageUrl,\n        string caption,\n        uint256 timestamp\n    );\n    event PostLiked(\n        uint256 indexed postId,\n        address indexed liker,\n        uint256 amount,\n        uint256 totalLikes\n    );\n\n    function createPost(string calldata imageUrl, string calldata caption) external {\n        require(bytes(imageUrl).length > 0, \"Image URL required\");\n        require(bytes(caption).length > 0, \"Caption required\");\n\n        postCount++;\n        uint256 newPostId = postCount;\n\n        posts[newPostId] = Post({\n            id: newPostId,\n            creator: msg.sender,\n            imageUrl: imageUrl,\n            caption: caption,\n            likes: 0,\n            totalEarned: 0,\n            timestamp: block.timestamp\n        });\n\n        emit PostCreated(newPostId, msg.sender, imageUrl, caption, block.timestamp);\n    }\n\n    function likePost(uint256 postId) external payable {\n        require(postId > 0 && postId <= postCount, \"Post does not exist\");\n        require(msg.value == likeCost, \"Must send exactly 0.0001 ETH\");\n        require(!hasLiked[postId][msg.sender], \"Already liked\");\n        require(posts[postId].creator != msg.sender, \"Cannot like own post\");\n\n        Post storage post = posts[postId];\n        \n        post.likes++;\n        post.totalEarned += msg.value;\n        totalEarnedByUser[post.creator] += msg.value;\n        hasLiked[postId][msg.sender] = true;\n\n        (bool success, ) = post.creator.call{value: msg.value}(\"\");\n        require(success, \"Transfer failed\");\n\n        emit PostLiked(postId, msg.sender, msg.value, post.likes);\n    }\n\n    function getAllPosts() external view returns (Post[] memory) {\n        Post[] memory allPosts = new Post[](postCount);\n        for (uint256 i = 1; i <= postCount; i++) {\n            allPosts[i - 1] = posts[i];\n        }\n        return allPosts;\n    }\n\n    function checkLiked(uint256 postId, address user) external view returns (bool) {\n        return hasLiked[postId][user];\n    }\n}\n"
+      }
+    }
+  }
+}
